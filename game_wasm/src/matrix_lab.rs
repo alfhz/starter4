@@ -59,7 +59,50 @@ impl Matrix {
         Matrix::new(self.cols, self.rows, data)
     }
     pub fn det_obe(&self) -> Option<f64> {
-        todo!("Gunakan OBE dan perhitungkan pertukaran baris.")
+        // Reduksi matriks persegi ke segitiga atas dengan OBE dan catat pertukaran baris.
+        if self.rows != self.cols {
+            return None;
+        }
+        let n = self.rows;
+        let mut m = self.clone();
+        let mut sign = 1.0;
+
+        for col in 0..n {
+            let mut pivot_row = col;
+            let mut max_val = m.get(col, col).abs();
+            for row in (col + 1)..n {
+                let val = m.get(row, col).abs();
+                if val > max_val {
+                    max_val = val;
+                    pivot_row = row;
+                }
+            }
+            if max_val <= EPS {
+                return Some(0.0);
+            }
+            if pivot_row != col {
+                for c in col..n {
+                    let tmp = m.get(col, c);
+                    m.set(col, c, m.get(pivot_row, c));
+                    m.set(pivot_row, c, tmp);
+                }
+                sign = -sign;
+            }
+            let pivot = m.get(col, col);
+            for row in (col + 1)..n {
+                let factor = m.get(row, col) / pivot;
+                for c in col..n {
+                    let val = m.get(row, c) - factor * m.get(col, c);
+                    m.set(row, c, val);
+                }
+            }
+        }
+
+        let mut det = sign;
+        for i in 0..n {
+            det *= m.get(i, i);
+        }
+        Some(det)
     }
     pub fn inverse_gauss_jordan(&self) -> Option<Matrix> {
         todo!("Gunakan eliminasi Gauss-Jordan. Periksa singularitas.")
