@@ -31,8 +31,22 @@ impl Matrix {
         assert!(row < self.rows && col < self.cols);
         self.data[row * self.cols + col] = value;
     }
-    pub fn multiply(&self, _rhs: &Matrix) -> Option<Matrix> {
-        todo!("Periksa dimensi dan hitung hasil perkalian matriks.")
+    pub fn multiply(&self, rhs: &Matrix) -> Option<Matrix> {
+        // Kembalikan None jika kolom kiri tidak sama dengan baris kanan.
+        if self.cols != rhs.rows {
+            return None;
+        }
+        let mut data = vec![0.0; self.rows * rhs.cols];
+        for r in 0..self.rows {
+            for c in 0..rhs.cols {
+                let mut sum = 0.0;
+                for k in 0..self.cols {
+                    sum += self.get(r, k) * rhs.get(k, c);
+                }
+                data[r * rhs.cols + c] = sum;
+            }
+        }
+        Some(Matrix::new(self.rows, rhs.cols, data))
     }
     pub fn transpose(&self) -> Matrix {
         // Tukar posisi elemen (row, col) menjadi (col, row).
