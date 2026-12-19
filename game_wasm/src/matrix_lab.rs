@@ -105,19 +105,134 @@ impl Matrix {
         Some(det)
     }
     pub fn inverse_gauss_jordan(&self) -> Option<Matrix> {
-        todo!("Gunakan eliminasi Gauss-Jordan. Periksa singularitas.")
+        if self.rows != self.cols {
+            return None;
+        }
+
+        let n = self.rows;
+        let mut identity = Matrix::new(n, n, vec![0.0; self.data.len()]);
+        for i in 0..n {
+            identity.set(i, i, 1.0);
+        }
+        let mut augmented = self.augment(&identity);
+        if augmented.rref(n).len() != n {
+            return None;
+        }
+
+        for row in 0..n {
+            for col in 0..n {
+                identity.set(row, col, augmented.get(row, n + col));
+            }
+        }
+        Some(identity)
     }
+
     pub fn rank_and_nullity(&self) -> (usize, usize) {
-        todo!("Tentukan rank dan dimensi kernel.")
+        let rank = self.clone().rref(self.cols).len();
+        (rank, self.cols - rank)
+    }
+
+    fn augment(&self, right: &Matrix) -> Matrix {
+        debug_assert_eq!(self.rows, right.rows);
+        let mut data = Vec::with_capacity(self.data.len() + right.data.len());
+        for row in 0..self.rows {
+            let left_start = row * self.cols;
+            let right_start = row * right.cols;
+            data.extend_from_slice(&self.data[left_start..left_start + self.cols]);
+            data.extend_from_slice(&right.data[right_start..right_start + right.cols]);
+        }
+        Matrix::new(self.rows, self.cols + right.cols, data)
+    }
+
+    // Kolom tambahan ikut dikenai operasi baris. Pivot hanya dicari di bagian koefisien.
+    fn rref(&mut self, coefficient_cols: usize) -> Vec<usize> {
+        let mut pivot_cols = Vec::new();
+        for col in 0..coefficient_cols {
+            let pivot_row = pivot_cols.len();
+            let Some(best_row) = (pivot_row..self.rows).max_by(|&left, &right| {
+                self.get(left, col)
+                    .abs()
+                    .total_cmp(&self.get(right, col).abs())
+            }) else {
+                break;
+            };
+            let pivot = self.get(best_row, col);
+            if pivot.abs() <= EPS {
+                for row in pivot_row..self.rows {
+                    self.set(row, col, 0.0);
+                }
+                continue;
+            }
+
+            if best_row != pivot_row {
+                for c in 0..self.cols {
+                    self.data
+                        .swap(pivot_row * self.cols + c, best_row * self.cols + c);
+                }
+            }
+            for c in col + 1..self.cols {
+                self.set(pivot_row, c, self.get(pivot_row, c) / pivot);
+            }
+            self.set(pivot_row, col, 1.0);
+
+            for row in 0..self.rows {
+                if row == pivot_row {
+                    continue;
+                }
+                let factor = self.get(row, col);
+                if factor == 0.0 {
+                    continue;
+                }
+                for c in col + 1..self.cols {
+                    self.set(row, c, self.get(row, c) - factor * self.get(pivot_row, c));
+                }
+                self.set(row, col, 0.0);
+            }
+            pivot_cols.push(col);
+        }
+        pivot_cols
     }
 }
 
-pub fn solve_spl_non_homogen(_a: &Matrix, _b: &[f64]) -> NonHomogenSolution {
-    todo!("Bedakan solusi unik, tak hingga, dan sistem tidak konsisten.")
+pub fn solve_spl_non_homogen(a: &Matrix, b: &[f64]) -> NonHomogenSolution {
+    if b.len() != a.rows {
+        return NonHomogenSolution::Inconsistent;
+    }
+
+    let mut augmented = a.augment(&Matrix::new(a.rows, 1, b.to_vec()));
+    let rank = augmented.rref(a.cols).len();
+    // Baris di bawah pivot memiliki koefisien nol. Ruas kanan nonnol berarti 0 = b.
+    if (rank..a.rows).any(|row| augmented.get(row, a.cols).abs() > EPS) {
+        return NonHomogenSolution::Inconsistent;
+    }
+    if rank < a.cols {
+        return NonHomogenSolution::Infinite;
+    }
+
+    NonHomogenSolution::Unique((0..a.cols).map(|row| augmented.get(row, a.cols)).collect())
 }
-pub fn solve_spl_homogen(_a: &Matrix) -> HomogenSolution {
-    todo!("Jika ada variabel bebas, kembalikan satu vektor kernel bukan nol.")
+
+pub fn solve_spl_homogen(a: &Matrix) -> HomogenSolution {
+    let mut reduced = a.clone();
+    let pivot_cols = reduced.rref(a.cols);
+    let free_col = pivot_cols
+        .iter()
+        .enumerate()
+        .find_map(|(col, &pivot)| (col != pivot).then_some(col))
+        .unwrap_or(pivot_cols.len());
+    if free_col == a.cols {
+        return HomogenSolution::TrivialOnly;
+    }
+
+    // Satu variabel bebas bernilai 1, variabel bebas lainnya tetap 0.
+    let mut solution = vec![0.0; a.cols];
+    solution[free_col] = 1.0;
+    for (row, pivot_col) in pivot_cols.into_iter().enumerate() {
+        solution[pivot_col] = -reduced.get(row, free_col);
+    }
+    HomogenSolution::NonTrivial(solution)
 }
+
 pub fn cross_product_3d(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
     // Hitung hasil kali silang 3D sesuai kaidah tangan kanan.
     [
