@@ -100,3 +100,13 @@ fn cross_product_has_orientation_and_is_orthogonal() {
     }
     approx(&cross_product_3d(a, a), &[0.; 3]);
 }
+
+#[test]
+fn brankas_b1_determinant_and_inverse() {
+    let a = Matrix::new(3, 3, vec![0., 2., 0., 1., 3., 0., 0., 1., 1.]);
+    assert_eq!(a.det_obe(), Some(-2.0));
+    let inverse = a.inverse_gauss_jordan().expect("B1 memiliki invers");
+    approx(&inverse.data, &[-1.5, 1., 0., 0.5, 0., 0., -0.5, 0., 1.]);
+    let identity = a.multiply(&inverse).unwrap();
+    approx(&identity.data, &[1., 0., 0., 0., 1., 0., 0., 0., 1.]);
+}
